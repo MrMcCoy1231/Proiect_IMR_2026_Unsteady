@@ -13,7 +13,7 @@ using Unsteady.Flux;
 ///   - te-ai oprit din turnat cu apa în zona verde (după secundeStabil), sau
 ///   - ai lăsat paharele jos după ce ai turnat ceva (după secundeLasat), sau
 ///   - paharul țintă s-a umplut aproape de tot.
-public class StatieTurnare : MonoBehaviour, IStatie
+public class StatieTurnare : MonoBehaviour, IStatie, IStatieIncercariExtra
 {
     [Header("Obiectele stației")]
     [Tooltip("Opțional: grupul cu paharele + semnul. Se arată la Pregătește și se ascunde la Oprește. Lasă gol ca paharele să rămână pe masă.")]
@@ -33,14 +33,35 @@ public class StatieTurnare : MonoBehaviour, IStatie
     [Tooltip("După câte secunde cu paharele lăsate jos se consideră terminat.")]
     public float secundeLasat = 1.5f;
 
+    [Header("Cana adaptată (a treia încercare)")]
+    [Tooltip("După încercarea cu tremor, mai torni o dată cu o cană adaptată (capac + mai grea).")]
+    public bool cuCanaAdaptata = true;
+
     [Header("Test fără flux (doar în scena Dev_Stefan)")]
     public bool testFaraFlux = false;
 
     // ---- IStatie ----
     public string Nume => "Toarnă apă";
-    public string Instructiuni =>
-        "Ia paharul plin și toarnă apă în cel gol. Inelul urcă odată cu apa și se face <b>verde</b> când ai ajuns la nivelul potrivit. Atunci oprește-te.";
+    public string Instructiuni => incercareCurenta >= 2
+        ? "Acum torni cu o <b>cană adaptată</b>: are capac și e mai grea, așa că tremură mai puțin în mână. Toarnă din nou până se face inelul <b>verde</b>."
+        : "Ia paharul plin și toarnă apă în cel gol. Inelul urcă odată cu apa și se face <b>verde</b> când ai ajuns la nivelul potrivit. Atunci oprește-te.";
     public event Action<RezultatStatie> Gata;
+
+    // ---- IStatieIncercariExtra ----
+    public int NumarIncercari => cuCanaAdaptata ? 3 : 2;
+    public string EtichetaIncercare(int incercare) => incercare >= 2 ? "cu tremor + cana adaptată" : null;
+
+    int incercareCurenta;
+    CanaAdaptata Cana
+    {
+        get
+        {
+            if (paharPlin == null) return null;
+            var c = paharPlin.GetComponent<CanaAdaptata>();   // fără ??: Unity are obiecte „null” false în Editor
+            if (c == null) c = paharPlin.gameObject.AddComponent<CanaAdaptata>();
+            return c;
+        }
+    }
 
     /// Apa e în zona țintă? (folosit și de InelSemn ca să se facă verde)
     public bool InZonaTinta(float nivel) => Mathf.Abs(nivel - nivelSemn) <= margineEroare;
@@ -51,6 +72,9 @@ public class StatieTurnare : MonoBehaviour, IStatie
 
     void Start()
     {
+#if UNITY_EDITOR
+        Unsteady.Dev.DevComenzi.Inregistreaza("turnare_test", () => { if (activ && !testInCurs) StartCoroutine(TestTurnare()); });
+#endif
         if (!testFaraFlux) return;
         Gata += r => Debug.Log($"[StatieTurnare] GATA: {r.timpSecunde:F1}s, {r.greseli} {r.etichetaGreseli}, scor {r.scor:F2}, {r.detalii}");
         Pregateste(0);
@@ -60,6 +84,7 @@ public class StatieTurnare : MonoBehaviour, IStatie
     // încercare: 0 = fără tremor, 1 = cu tremor (tremorul îl pornește fluxul, nu noi)
     public void Pregateste(int incercare)
     {
+        incercareCurenta = incercare;
         activ = false;
         timp = 0f;
         aApucat = false;
@@ -70,6 +95,9 @@ public class StatieTurnare : MonoBehaviour, IStatie
 
         if (paharPlin != null) paharPlin.Reseteaza(1f);
         if (paharGol != null) paharGol.Reseteaza(0f);
+
+        var cana = Cana;
+        if (cana != null) { if (incercare >= 2) cana.Activeaza(); else cana.Dezactiveaza(); }
 
         if (semn != null)
         {
@@ -95,6 +123,7 @@ public class StatieTurnare : MonoBehaviour, IStatie
     public void Opreste()
     {
         activ = false;
+        if (paharPlin != null) { var c = paharPlin.GetComponent<CanaAdaptata>(); if (c != null) c.Dezactiveaza(); }
         if (radacinaStatie != null) radacinaStatie.SetActive(false);
     }
 
@@ -209,7 +238,8 @@ public class StatieTurnare : MonoBehaviour, IStatie
             greseli = Mathf.RoundToInt(varsat),
             etichetaGreseli = "ml vărsați",
             scor = scor,
-            detalii = $"Ai turnat {paharGol.VolumMl:F0} ml ({verdict}); ținta era {tintaMl:F0} ± {margineMl:F0} ml.",
+            detalii = $"Ai turnat {paharGol.VolumMl:F0} ml ({verdict}); ținta era {tintaMl:F0} ± {margineMl:F0} ml." +
+                      (incercareCurenta >= 2 ? " (cana adaptată)" : ""),
             sarit = false
         };
 

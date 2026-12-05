@@ -14,8 +14,12 @@ namespace Unsteady.EditorTools
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)34;
             // MeshCollider-ele fixe (pereți, electrocasnice) se gătesc la build, nu la încărcarea scenei pe cască
             PlayerSettings.bakeCollisionMeshes = true;
+            // Numele pachetului propriu: cel din șablonul VR (com.DefaultCompany.VRTemplate) îl au toți cei care au pornit
+            // de la același șablon, iar casca refuză să-l instaleze peste aplicația altcuiva.
+            PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.unsteady.imr");
+            PlayerSettings.companyName = "Unsteady";
             AssetDatabase.SaveAssets();
-            string msg = $"Android: minim API {(int)PlayerSettings.Android.minSdkVersion}, țintă API {(int)PlayerSettings.Android.targetSdkVersion}; collidere pre-gătite: {PlayerSettings.bakeCollisionMeshes}.";
+            string msg = $"Android: minim API {(int)PlayerSettings.Android.minSdkVersion}, țintă API {(int)PlayerSettings.Android.targetSdkVersion}; collidere pre-gătite: {PlayerSettings.bakeCollisionMeshes}; pachet: {PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android)}.";
             Debug.Log("[Unsteady] " + msg);
             EditorUtility.DisplayDialog("Unsteady", msg, "OK");
         }
