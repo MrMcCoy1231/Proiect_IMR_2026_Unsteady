@@ -29,7 +29,7 @@ namespace Unsteady.UI
         void Awake()
         {
             if (empathyButton != null) empathyButton.onClick.AddListener(StartEmpathy);
-            if (testButton != null) testButton.onClick.AddListener(ShowComingSoon);
+            if (testButton != null) testButton.onClick.AddListener(StartTest);
             if (backButton != null) backButton.onClick.AddListener(ShowMenu);
             ShowMenu();
         }
@@ -63,6 +63,18 @@ namespace Unsteady.UI
             SetActive(showOnEmpathy, true);
             if (TremorManager.Instance != null) TremorManager.Instance.SetLevel(empathyStartLevel);
             gameObject.SetActive(false);
+        }
+
+        /// <summary>„Testează-ți mâna”: dacă scena are modul (Unsteady → 14), îl pornește; altfel arată „în curând”.</summary>
+        public void StartTest()
+        {
+            if (Unsteady.Flux.TestMainaFlow.Instance != null)
+            {
+                gameObject.SetActive(false);
+                Unsteady.Flux.TestMainaFlow.Instance.Incepe();
+                return;
+            }
+            ShowComingSoon();
         }
 
         public void ShowComingSoon()

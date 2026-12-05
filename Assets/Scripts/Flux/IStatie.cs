@@ -30,6 +30,18 @@ namespace Unsteady.Flux
         event Action<RezultatStatie> Gata;
     }
 
+    /// <summary>
+    /// Opțional, pentru o stație cu mai mult de două încercări (ex: turnatul, a treia oară cu cana adaptată).
+    /// Încercările 1, 2... se fac cu tremor; încercarea 0 e mereu fără.
+    /// </summary>
+    public interface IStatieIncercariExtra
+    {
+        /// <summary>Câte încercări are stația (2 = normal, 3 = cu încercarea în plus).</summary>
+        int NumarIncercari { get; }
+        /// <summary>Descrierea încercării, ex: "cu tremor + cana adaptată". null = textul obișnuit.</summary>
+        string EtichetaIncercare(int incercare);
+    }
+
     [Serializable]
     public struct RezultatStatie
     {

@@ -28,18 +28,23 @@ Unsteady este o experiență pentru **Meta Quest 2** cu două moduri:
 | Profiluri: Parkinson (~5 Hz, scade când miști mâna) și esențial (~8 Hz, crește la mișcare) | ✅ |
 | Vibrația controllerului, sincronizată cu tremorul | ✅ |
 | Panou de control în lume (nivel, profil, vibrație) | ✅ |
-| Meniu de start: Empatie / Testează-ți mâna | ✅ (al doilea mod arată deocamdată „în curând”) |
+| Meniu de start: Empatie / Testează-ți mâna | ✅ |
 | Paharele de sticlă: turnatul apei cu jet realist, inel care urcă cu apa și se face verde la nivelul țintă (60% ± 5%) | ✅ |
 | Tastatură funcțională: 61 de taste reale (QWERTY), apăsate cu degetul / controllerul | ✅ |
 | Sarcina de scris: cuvânt pe ecran, timp + greșeli + nivelul de tremor | ✅ |
 | Materiale simple: pereți alb cald, mobilă stejar | ✅ |
 | Modul Empatie complet: tutorial → alegi tremorul → stații (fără / cu tremor) → carduri „Știai că?” → rezultate | ✅ |
 | Scrisul pe tablă cu markerul (stația 3), cu linii de ghidaj și măsurarea ieșirilor din rând | ✅ |
+| Spirala Arhimede pe tablă (după cuvânt): abaterea medie de la ghidaj (mm) și cât din ea ai parcurs | ✅ |
+| Desenele fără / cu tremor (cuvântul și spirala) una lângă alta, pe ecranul de rezultate | ✅ |
+| Cana adaptată (capac + mai grea): a treia încercare la turnat, comparată în rezumat | ✅ |
+| Sunete: scriptul `Sunete` + biblioteca de clipuri (clipurile le pune Anca) | ⏳ clipuri |
 | Înălțimea capului: modul Floor pe cască, 1,20 m în simulator | ✅ |
 | Stația de turnat legată de fluxul Empatie (stația 1): timp + ml vărsați | ✅ |
 | Obiectele din bucătărie apucabile, cu fizică (măr, banană, castron, farfurie, burger, ghiveci, cană, coș) | ✅ |
 | Bucătăria cu texturi, decor și lumini calde (baked) | ✅ |
-| Testează-ți mâna (scenariul de detecție) | ⏳ după prezentare |
+| Testează-ți mâna: spirala + jocul cu sârma, scor de stabilitate 0–100 | ✅ |
+| Istoricul rezultatelor (salvat pe cască) | ⏳ Ștefan |
 
 ## Cum rulezi proiectul
 
@@ -61,7 +66,10 @@ Unsteady este o experiență pentru **Meta Quest 2** cu două moduri:
 | **Y** (controller stâng, și în cască) | Nivelul următor: Oprit → Ușor → Moderat → Sever (oprit în timpul modului Empatie) |
 | **F8** | Modul Empatie: pornește / apasă butonul principal al panoului (Start, Continuă, Sari peste...) |
 | **F9** | La stația de turnat: toarnă automat până se face inelul verde |
-| **F7** | Pe tablă: scrie automat o linie de test și apasă Gata |
+| **F7** | Pe tablă: scrie automat o linie de test (sau spirala) și apasă Gata |
+
+**Comenzi de test fără tastatură** (doar în Editor, în Play): scrii numele comenzii în `Temp/unsteady_cmd.txt` și se rulează în jumătate de secundă.
+`flux_start`, `flux_next` (modul Empatie) · `test_start`, `test_next` (Testează-ți mâna) · `turnare_test` · `tabla_test` · `sarma_test` · `tremor_obiect` (verifică dacă obiectul ținut tremură cu mâna).
 | **T** (simulator) | Trigger-ul controllerului: apeși butoanele cu raza |
 
 Ca să testezi tastatura fără cască: în Play, selectează **Tastatura** și bifează **Test With Pc Keyboard**. Literele tastate pe PC apasă tastele virtuale, iar Enter trece la cuvântul următor.
@@ -88,6 +96,12 @@ Assets/
   Prefabs/Pahar/         paharul (același prefab pentru cel plin și cel gol)
   Scripts/Pahar/         Pahar (apa + jetul), StatieTurnare (stația 1); InelSemn e în Scripts/
   Scripts/Bucatarie/     meniul care face obiectele din bucătărie apucabile
+  Scripts/Audio/         Sunete (API: Sunete.Tasta / Buton / Ding / Stropi), BuclaSunet, BibliotecaSunete
+  Scripts/Joc/           SarmaJoc (jocul cu sârma, totul generat din cod)
+  Scripts/Flux/          + TestMainaFlow (modul „Testează-ți mâna”, evenimentul SesiuneTerminata pentru istoric)
+  Scripts/Tabla/         + DesenTabla / MasuraSpirala (desenele salvate și măsurarea spiralei)
+  Scripts/Pahar/         + CanaAdaptata (a treia încercare la turnat)
+  Scripts/Dev/           doar în Editor: comenzile de test din Temp/unsteady_cmd.txt
 docs/                    propunerea și structura proiectului (PDF)
 ```
 
@@ -114,6 +128,9 @@ Uneltele de editor care construiesc automat componentele în scena deschisă:
 11. **Paharele din sticlă:** materialele `Sticla_Pahar`, `Apa_Pahar`, `Stropi_Apa` și normale netede pe modelul paharului.
 12. **Obiectele din bucătărie apucabile:** collidere după formă, Rigidbody și XR Grab pe obiectele mici din `Bucatarie_Decor`; scoate bifa Static de pe ele.
 13. **Tavan invizibil:** un collider fără mesh deasupra pereților, ca obiectele aruncate în sus să cadă înapoi în cameră.
+14. **Modul Testează-ți mâna:** pune jocul cu sârma (`Joc_Sarma`) deasupra tastaturii și `Testeaza_Mana` (fluxul), legat de panou, meniu și tablă.
+- **Utilitare → Biblioteca de sunete:** creează / selectează `Assets/Resources/Sunete/BibliotecaSunete.asset`, unde se pun clipurile audio.
+- **Utilitare → Setări build Quest:** Android minim API 32, țintă 34, collidere pre-gătite, pachetul `com.unsteady.imr`.
 
 ## Cum lucrăm pe Git
 

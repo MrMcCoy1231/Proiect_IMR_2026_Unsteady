@@ -46,6 +46,8 @@ namespace Unsteady.Flux
         IStatie curenta;
 
         TremorManager TM => TremorManager.Instance;
+        // true cât timp încercarea curentă așteaptă rezultatul; „Sari peste” apăsat în pauza de după nu mai contează
+        bool astept;
 
         void Awake()
         {
@@ -56,6 +58,10 @@ namespace Unsteady.Flux
         {
             if (panou != null) panou.Ascunde();
             if (Camera.main != null) fade = ScreenFade.Creeaza(Camera.main);
+#if UNITY_EDITOR
+            Unsteady.Dev.DevComenzi.Inregistreaza("flux_start", () => { if (!Activ) { if (meniu != null) meniu.StartEmpathy(); else Incepe(); } });
+            Unsteady.Dev.DevComenzi.Inregistreaza("flux_next", () => { if (Activ && panou != null) panou.ApasaButonulPrincipal(); });
+#endif
         }
 
         [Header("Test în Editor")]
@@ -98,6 +104,7 @@ namespace Unsteady.Flux
         /// <summary>Iese din modul Empatie și se întoarce la meniu.</summary>
         public void Termina()
         {
+            astept = false;
             StartCoroutine(PrinNegru(() =>
             {
                 Dezabonare();
@@ -163,7 +170,7 @@ namespace Unsteady.Flux
                 if (panouTremor != null) panouTremor.SetActive(false);
                 PuneInapoiPanouTremor();
                 if (TM != null) TM.SetLevel(TremorLevel.Oprit);
-                rezultate = new RezultatStatie[Mathf.Max(1, statii.Count), 2];
+                rezultate = new RezultatStatie[Mathf.Max(1, statii.Count), MaxIncercari];
                 StartStatie(0);
             });
         }
@@ -173,6 +180,19 @@ namespace Unsteady.Flux
             if (TM == null) return "";
             var lvl = TM.Level == TremorLevel.Oprit ? nivelImplicit : TM.Level;
             return $"Ales: <b>{TremorManager.LevelName(lvl)}</b> · {TremorManager.ProfileName(TM.Profile)}";
+        }
+
+        const int MaxIncercari = 3;
+
+        static int NrIncercari(IStatie s) =>
+            s is IStatieIncercariExtra e ? Mathf.Clamp(e.NumarIncercari, 2, MaxIncercari) : 2;
+
+        string EtichetaIncercare(int i)
+        {
+            int n = NrIncercari(curenta);
+            string extra = (curenta as IStatieIncercariExtra)?.EtichetaIncercare(i);
+            if (i == 0) return $"Încercarea 1 din {n} · fără tremor";
+            return $"Încercarea {i + 1} din {n} · " + (extra ?? $"cu tremor ({TremorManager.LevelName(nivelAles)})");
         }
 
         void StartStatie(int i)
@@ -189,41 +209,46 @@ namespace Unsteady.Flux
             if (TM != null) TM.SetLevel(TremorLevel.Oprit);
             curenta.Pregateste(incercare);
             panou.ArataInstructiuni(statieIdx + 1, statii.Count, curenta.Nume, curenta.Instructiuni,
-                                    incercare == 1, TremorManager.LevelName(nivelAles), PornesteIncercarea);
+                                    incercare >= 1, TremorManager.LevelName(nivelAles), PornesteIncercarea,
+                                    EtichetaIncercare(incercare));
         }
 
         void PornesteIncercarea()
         {
-            bool cuTremor = incercare == 1;
+            bool cuTremor = incercare >= 1;
             if (TM != null)
             {
                 TM.SetProfile(profilAles);
                 TM.SetLevel(cuTremor ? nivelAles : TremorLevel.Oprit);
             }
-            string stare = cuTremor ? $"<color=#F26D5B>cu tremor ({TremorManager.LevelName(nivelAles)})</color>"
-                                    : "<color=#3AA6A0>fără tremor</color>";
-            panou.ArataBara($"<b>{curenta.Nume}</b> · încercarea {incercare + 1} din 2 · {stare}",
+            string extra = (curenta as IStatieIncercariExtra)?.EtichetaIncercare(incercare);
+            string stare = !cuTremor ? "<color=#3AA6A0>fără tremor</color>"
+                         : $"<color=#F26D5B>{extra ?? $"cu tremor ({TremorManager.LevelName(nivelAles)})"}</color>";
+            panou.ArataBara($"<b>{curenta.Nume}</b> · încercarea {incercare + 1} din {NrIncercari(curenta)} · {stare}",
                             () => LaGata(RezultatStatie.Sarit));
             curenta.Gata += LaGata;
+            astept = true;
             curenta.Porneste();
         }
 
         void LaGata(RezultatStatie r)
         {
+            if (!astept) return;
+            astept = false;
             Dezabonare();
             rezultate[statieIdx, incercare] = r;
             if (TM != null) TM.SetLevel(TremorLevel.Oprit);
             StartCoroutine(DupaPauza(() =>
             {
-                if (incercare == 0)
+                if (incercare + 1 < NrIncercari(curenta))
                 {
-                    incercare = 1;
+                    incercare++;
                     ArataInstructiuni();
                 }
                 else
                 {
                     curenta.Opreste();
-                    var card = Carduri.Pentru(Ordine(curenta));
+                    var card = NrIncercari(curenta) > 2 ? Carduri.Ustensile() : Carduri.Pentru(Ordine(curenta));
                     panou.ArataCard(card.titlu, card.text, card.sursa, () => StartStatie(statieIdx + 1));
                 }
             }));
@@ -240,6 +265,7 @@ namespace Unsteady.Flux
             var fara = new List<string>();
             var cu = new List<string>();
             float tFara = 0, tCu = 0; int gFara = 0, gCu = 0, mlFara = 0, mlCu = 0; bool comparabil = true;
+            string adaptat = "";
 
             for (int i = 0; i < statii.Count; i++)
             {
@@ -251,6 +277,9 @@ namespace Unsteady.Flux
                 // apa vărsată (ml) nu se adună cu greșelile de tastat / ieșirile din rând
                 if (EsteInMl(rezultate[i, 0])) { mlFara += rezultate[i, 0].greseli; mlCu += rezultate[i, 1].greseli; }
                 else { gFara += rezultate[i, 0].greseli; gCu += rezultate[i, 1].greseli; }
+                // încercarea în plus (cana adaptată), comparată cu încercarea cu tremor
+                if (NrIncercari(statii[i]) > 2 && EsteInMl(rezultate[i, 2]) && !rezultate[i, 2].sarit)
+                    adaptat = $" Cu <b>cana adaptată</b> ai vărsat <b>{rezultate[i, 2].greseli} ml</b>, față de {rezultate[i, 1].greseli} ml cu paharul obișnuit.";
             }
 
             string rezumat;
@@ -267,13 +296,17 @@ namespace Unsteady.Flux
                 string gr = extra > 0 ? $"ai făcut <b>{extra}</b> {(extra == 1 ? "greșeală" : "greșeli")} în plus"
                           : extra < 0 ? "ai făcut mai puține greșeli" : "ai făcut tot atâtea greșeli";
                 string apa = mlExtra > 0 ? $" și ai vărsat <b>{mlExtra} ml</b> de apă în plus" : "";
-                rezumat = $"Cu tremor <b>{nivel}</b> {timp}, {gr}{apa}.";
+                rezumat = $"Cu tremor <b>{nivel}</b> {timp}, {gr}{apa}.{adaptat}";
                 if (!comparabil) rezumat += " <size=80%>(fără stațiile sărite)</size>";
             }
             else rezumat = "Ai sărit peste stații, așa că nu putem compara.";
 
+            var tabla = statii.OfType<Unsteady.Tabla.TablaScris>().FirstOrDefault();
+            if (tabla != null && (tabla.Desen(0) != null || tabla.Desen(1) != null)) panou.ArataDesene(tabla.Desen(0), tabla.Desen(1));
+            else panou.AscundeDesene();
+
             panou.ArataRezultate(nume, fara, cu, rezumat,
-                refa: () => { rezultate = new RezultatStatie[Mathf.Max(1, statii.Count), 2]; StartStatie(0); },
+                refa: () => { rezultate = new RezultatStatie[Mathf.Max(1, statii.Count), MaxIncercari]; StartStatie(0); },
                 altNivel: ArataSetari,
                 meniu: Termina);
         }
@@ -374,6 +407,15 @@ namespace Unsteady.Flux
             };
 
             static readonly int[] ultimul = { -1, -1, -1, -1 };
+
+            /// <summary>După încercarea cu cana adaptată.</summary>
+            public static Card Ustensile() => new Card
+            {
+                titlu = "Obiecte care ajută",
+                text = "Pentru oamenii cu tremor se recomandă căni mai grele, cu capac și pai, și să nu umpli cana până sus. " +
+                       "Nu ajută la toată lumea, dar merită încercate: multora le ușurează mult viața de zi cu zi.",
+                sursa = "Sursa: National Tremor Foundation (UK) — Helpful hints"
+            };
 
             public static Card Pentru(int ordine)
             {

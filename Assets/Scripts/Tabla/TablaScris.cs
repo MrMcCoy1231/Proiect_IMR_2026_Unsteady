@@ -15,10 +15,12 @@ using Unsteady.Tremor;
 namespace Unsteady.Tabla
 {
     /// <summary>
-    /// Stația 3 din modul Empatie: scrii un cuvânt pe tablă cu markerul.
+    /// Stația 3 din modul Empatie: scrii un cuvânt pe tablă cu markerul, apoi trasezi o spirală Arhimede.
     /// Când vârful markerului atinge fața tablei, se desenează o linie (LineRenderer).
-    /// Pe tablă: cuvântul de scris, două linii de ghidaj (ca la caietul de școală),
-    /// butoanele Șterge și Gata. Rezultat: timpul, de câte ori ai ieșit din rânduri și abaterea medie.
+    /// Partea 1 – cuvântul, între două linii de ghidaj (ca la caietul de școală): ieșiri din rând și abaterea medie.
+    /// Partea 2 – spirala (testul clinic clasic pentru tremor): abaterea medie de la ghidaj (mm) și cât din ea ai parcurs.
+    /// Butoanele Șterge și Gata sunt pe tablă. Desenele fiecărei încercări rămân în Desen(i), pentru ecranul de rezultate.
+    /// În modul „Testează-ți mâna”, DoarSpirala = true sare peste cuvânt.
     /// Se pune pe Tabla (meniul Unsteady → 8 face totul automat).
     /// </summary>
     public class TablaScris : MonoBehaviour, IStatie
@@ -42,6 +44,37 @@ namespace Unsteady.Tabla
         [Header("Rânduri (ghidaj)")]
         [Tooltip("Înălțimea rândului în care scrii (m), ca la caiet.")]
         public float inaltimeRand = 0.14f;
+
+        [Header("Spirala Arhimede")]
+        [Tooltip("După cuvânt urmează spirala (în modul Empatie).")]
+        public bool cuSpirala = true;
+        [Tooltip("Câte ture are spirala (cel mult; pe o tablă mică se micșorează ca turele să nu se lipească).")]
+        public float ture = 3f;
+        [Tooltip("Distanța minimă dintre două ture vecine (m).")]
+        public float distantaMinimaTure = 0.035f;
+        [Tooltip("Raza maximă a spiralei (m); se micșorează singură dacă tabla e mică.")]
+        public float razaMaxima = 0.22f;
+        public Color culoareGhidaj = new Color(0.74f, 0.78f, 0.82f);
+        public float grosimeGhidaj = 0.006f;
+
+        /// <summary>Testează-ți mâna: doar spirala, fără cuvânt. Se setează înainte de Pregateste.</summary>
+        public bool DoarSpirala { get; set; }
+        /// <summary>Desenul încercării date (0 = fără tremor, 1 = cu tremor...), sau null.</summary>
+        public DesenTabla Desen(int incercare) => desene.TryGetValue(incercare, out var d) ? d : null;
+        /// <summary>Desenul ultimei încercări terminate.</summary>
+        public DesenTabla UltimulDesen { get; private set; }
+
+        enum Faza { Cuvant, Spirala }
+        Faza faza = Faza.Cuvant;
+        readonly Dictionary<int, DesenTabla> desene = new Dictionary<int, DesenTabla>();
+        DesenTabla desenCurent;
+        int incercareCurenta;
+        readonly List<List<Vector2>> traseeFaza = new List<List<Vector2>>();
+        List<Vector2> traseuCurent;
+        MasuraSpirala masura;
+        Vector2 centruSpirala; float spiralaA, spiralaB, tureEfective = 3f;
+        GameObject ghidaj;
+        GameObject baraSus, baraJos, punctCentru;
 
         // geometria tablei (world)
         Vector3 centruFata, normala, sus, dreapta;
@@ -87,6 +120,11 @@ namespace Unsteady.Tabla
             containerLinii = new GameObject("Scris").transform;
             containerLinii.SetParent(transform, true);
             ConstruiesteUI();
+            ConstruiesteGhidajSpirala();
+            desenCurent = DesenNou();
+#if UNITY_EDITOR
+            Unsteady.Dev.DevComenzi.Inregistreaza("tabla_test", () => { if (!testInCurs) StartCoroutine(TestScris()); });
+#endif
 
             if (marker != null)
             {
@@ -130,7 +168,21 @@ namespace Unsteady.Tabla
             jumInaltime = e[u].magnitude;
             jumLatime = e[r].magnitude;
             dreapta = Vector3.Cross(sus, -normala).normalized;   // dreapta văzută de cel din fața tablei
+
+            // Spirala: între titlul de sus și butoanele de jos, cât de mare încape.
+            float limSus = jumInaltime - 0.11f, limJos = -jumInaltime + 0.10f;
+            float raza = Mathf.Min(razaMaxima, (limSus - limJos) * 0.5f, jumLatime - 0.06f);
+            raza = Mathf.Max(raza, 0.05f);
+            centruSpirala = new Vector2(0f, (limSus + limJos) * 0.5f);
+            spiralaA = 0.006f;
+            // câte ture încap fără să se lipească (cel puțin 2)
+            tureEfective = Mathf.Clamp(Mathf.Floor((raza - spiralaA) / distantaMinimaTure), 2f, Mathf.Max(2f, ture));
+            spiralaB = (raza - spiralaA) / (tureEfective * 2f * Mathf.PI);
+            Debug.Log($"[Tabla] {jumLatime * 200f:0} × {jumInaltime * 200f:0} cm; spirala: rază {raza * 100f:0.0} cm, {tureEfective} ture, " +
+                      $"{(raza - spiralaA) / tureEfective * 100f:0.0} cm între ture");
         }
+
+        Vector3 PeTabla(Vector2 q, float inFata) => centruFata + dreapta * q.x + sus * q.y + normala * inFata;
 
         // ---------------- desenul ----------------
 
@@ -165,11 +217,11 @@ namespace Unsteady.Tabla
             if (liniaCurenta == null)
             {
                 liniaCurenta = LinieNoua();
-                Adauga(p, y);
+                Adauga(p, x, y);
             }
             else if ((p - ultimulPunct).sqrMagnitude > 0.002f * 0.002f)
             {
-                Adauga(p, y);
+                Adauga(p, x, y);
             }
         }
 
@@ -189,14 +241,23 @@ namespace Unsteady.Tabla
             lr.positionCount = 0;
             lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             linii.Add(lr);
+            traseuCurent = new List<Vector2>();
+            traseeFaza.Add(traseuCurent);
             return lr;
         }
 
-        void Adauga(Vector3 p, float y)
+        void Adauga(Vector3 p, float x, float y)
         {
             liniaCurenta.positionCount++;
             liniaCurenta.SetPosition(liniaCurenta.positionCount - 1, p);
             ultimulPunct = p;
+            traseuCurent?.Add(new Vector2(x, y));
+
+            if (faza == Faza.Spirala)
+            {
+                masura?.Adauga(new Vector2(x, y));
+                return;
+            }
 
             // Măsurătoarea: cât iese scrisul din rândul dintre cele două linii.
             float iesire = Mathf.Max(0f, Mathf.Abs(y - YRand) - inaltimeRand * 0.5f);
@@ -211,11 +272,84 @@ namespace Unsteady.Tabla
 
         public void Sterge()
         {
+            StergeLiniile();
+            traseeFaza.Clear();
+            puncte = 0; iesiri = 0; sumaAbatere = 0; afara = false;
+            masura = new MasuraSpirala(centruSpirala, spiralaA, spiralaB, tureEfective);
+            ActualizeazaText();
+        }
+
+        void StergeLiniile()
+        {
             foreach (var l in linii) if (l != null) Destroy(l.gameObject);
             linii.Clear();
             liniaCurenta = null;
-            puncte = 0; iesiri = 0; sumaAbatere = 0; afara = false;
+            traseuCurent = null;
+        }
+
+        // ---------------- spirala ----------------
+
+        DesenTabla DesenNou() => new DesenTabla
+        {
+            textCuvant = Cuvant,
+            yRand = YRand, inaltimeRand = inaltimeRand, jumLatime = jumLatime, jumInaltime = jumInaltime,
+            centruSpirala = centruSpirala, spiralaA = spiralaA, spiralaB = spiralaB, spiralaTure = tureEfective,
+        };
+
+        // Ghidajul e desenat în UI-ul tablei (1 unitate = 1 mm), lipit de foaie: subțire și clar din orice unghi.
+        void ConstruiesteGhidajSpirala()
+        {
+            var go = new GameObject("Ghidaj_Spirala", typeof(RectTransform));
+            go.transform.SetParent(ui.transform, false);
+            go.transform.SetSiblingIndex(1);   // imediat după foaia albă, sub texte și butoane
+            var r = (RectTransform)go.transform;
+            r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = Vector2.zero; r.offsetMax = Vector2.zero;
+            var l = go.AddComponent<Unsteady.UI.UILinii>();
+            l.color = culoareGhidaj; l.raycastTarget = false;
+            l.Seteaza(new[] { DesenNou().GhidajSpirala(300).ToArray() },
+                      new Rect(-jumLatime, -jumInaltime, jumLatime * 2f, jumInaltime * 2f), grosimeGhidaj * 1000f);
+            ghidaj = go;
+            go.SetActive(false);
+        }
+
+        void ArataFaza()
+        {
+            bool sp = faza == Faza.Spirala;
+            if (ghidaj != null) ghidaj.SetActive(sp);
+            if (punctCentru != null) punctCentru.SetActive(sp);
+            if (baraSus != null) baraSus.SetActive(!sp);
+            if (baraJos != null) baraJos.SetActive(!sp);
             ActualizeazaText();
+        }
+
+        void TreciLaSpirala()
+        {
+            SalveazaFaza();
+            StergeLiniile();
+            traseeFaza.Clear();
+            masura = new MasuraSpirala(centruSpirala, spiralaA, spiralaB, tureEfective);
+            faza = Faza.Spirala;
+            ArataFaza();
+        }
+
+        // Copiază traseele fazei curente în desen, împreună cu măsurătorile ei.
+        void SalveazaFaza()
+        {
+            var lista = faza == Faza.Spirala ? desenCurent.spirala : desenCurent.cuvant;
+            lista.Clear();
+            foreach (var t in traseeFaza) if (t.Count > 1) lista.Add(t.ToArray());
+            if (faza == Faza.Spirala)
+            {
+                desenCurent.areSpirala = true;
+                desenCurent.abatereSpiralaMm = masura != null ? masura.AbatereMedie * 1000f : 0f;
+                desenCurent.acoperireSpirala = masura != null ? masura.Acoperire : 0f;
+            }
+            else
+            {
+                desenCurent.abatereRandCm = puncte > 0 ? sumaAbatere / puncte * 100f : 0f;
+                desenCurent.iesiriRand = iesiri;
+                desenCurent.textCuvant = Cuvant;
+            }
         }
 
         // ---------------- test în Editor (F7) ----------------
@@ -230,17 +364,31 @@ namespace Unsteady.Tabla
             bool kin = rbMarker != null && rbMarker.isKinematic;
             if (rbMarker != null) rbMarker.isKinematic = true;
             Vector3 offset = marker.position - varf.position;
+            float zgomot = TremorManager.Instance != null ? (int)TremorManager.Instance.Level * 0.004f : 0f;
+            if (faza == Faza.Spirala)
+            {
+                float max = tureEfective * 2f * Mathf.PI;
+                for (float t = 0; t < 3f; t += Time.deltaTime)
+                {
+                    float th = max * t / 3f;
+                    float rr = spiralaA + spiralaB * th + Mathf.Sin(t * 31f) * zgomot + (UnityEngine.Random.value - 0.5f) * zgomot;
+                    Vector2 q = centruSpirala + new Vector2(Mathf.Cos(th), Mathf.Sin(th)) * rr;
+                    marker.position = PeTabla(q, 0f) + offset;
+                    yield return null;
+                }
+            }
+            else
             for (float t = 0; t < 2f; t += Time.deltaTime)
             {
                 float x = Mathf.Lerp(-jumLatime * 0.6f, jumLatime * 0.6f, t / 2f);
-                float y = YRand + Mathf.Sin(t * 9f) * inaltimeRand * 0.7f;
+                float y = YRand + Mathf.Sin(t * 9f) * inaltimeRand * 0.7f + (UnityEngine.Random.value - 0.5f) * zgomot;
                 marker.position = centruFata + dreapta * x + sus * y + offset;
                 yield return null;
             }
             marker.position += normala * 0.1f;   // ridică markerul de pe tablă
             yield return null;
             if (rbMarker != null) rbMarker.isKinematic = kin;
-            if (textStare) textStare.text = $"Test: {puncte} puncte, {iesiri} ieșiri din rând";
+            if (textStare && faza == Faza.Cuvant) textStare.text = $"Test: {puncte} puncte, {iesiri} ieșiri din rând";
             testInCurs = false;
             if (controlatDeFlux && activ) { yield return new WaitForSeconds(0.8f); ApasaGata(); }   // ca și cum ai apăsa Gata
         }
@@ -278,8 +426,16 @@ namespace Unsteady.Tabla
 
             // Cele două linii de ghidaj ale rândului.
             float yr = YRand * 1000f, h = inaltimeRand * 1000f;
-            Bara(rt, "Linie_Sus", yr + h * 0.5f, W - 80);
-            Bara(rt, "Linie_Jos", yr - h * 0.5f, W - 80);
+            baraSus = Bara(rt, "Linie_Sus", yr + h * 0.5f, W - 80);
+            baraJos = Bara(rt, "Linie_Jos", yr - h * 0.5f, W - 80);
+
+            // Punctul din centrul spiralei (de unde pornești).
+            punctCentru = new GameObject("Centru_Spirala", typeof(RectTransform), typeof(Image));
+            punctCentru.transform.SetParent(rt, false);
+            var pc = (RectTransform)punctCentru.transform;
+            pc.anchoredPosition = centruSpirala * 1000f; pc.sizeDelta = new Vector2(16, 16);
+            var pci = punctCentru.GetComponent<Image>(); pci.color = new Color(0.95f, 0.43f, 0.36f); pci.raycastTarget = false;
+            punctCentru.SetActive(false);
 
             // Butoanele și starea, jos.
             float yb = -H * 0.5f + 55;
@@ -299,12 +455,13 @@ namespace Unsteady.Tabla
             return t;
         }
 
-        static void Bara(RectTransform parent, string name, float y, float w)
+        static GameObject Bara(RectTransform parent, string name, float y, float w)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
             var r = (RectTransform)go.transform; r.anchoredPosition = new Vector2(0, y); r.sizeDelta = new Vector2(w, 4);
             var img = go.GetComponent<Image>(); img.color = new Color(0.55f, 0.70f, 0.90f, 0.9f); img.raycastTarget = false;
+            return go;
         }
 
         static void Buton(RectTransform parent, string name, string label, Vector2 pos, Color color, UnityEngine.Events.UnityAction a)
@@ -320,8 +477,10 @@ namespace Unsteady.Tabla
 
         void ActualizeazaText()
         {
-            if (textCuvant != null) textCuvant.text = $"Scrie: <b>{Cuvant}</b>";
-            if (textStare != null && activ) textStare.text = "Scrie între cele două linii";
+            bool sp = faza == Faza.Spirala;
+            if (textCuvant != null) textCuvant.text = sp ? "Urmărește <b>spirala</b>" : $"Scrie: <b>{Cuvant}</b>";
+            if (textStare != null && activ)
+                textStare.text = sp ? "Din punctul roșu spre exterior, apoi <b>Gata</b>" : (cuSpirala ? "Scrie între linii, apoi <b>Gata</b> → spirala" : "Scrie între cele două linii");
         }
 
         // ---------------- IStatie ----------------
@@ -329,14 +488,29 @@ namespace Unsteady.Tabla
         void ApasaGata()
         {
             if (!activ) return;
-            float abatereCm = puncte > 0 ? sumaAbatere / puncte * 100f : 0f;
+            if (faza == Faza.Cuvant && cuSpirala && !DoarSpirala)
+            {
+                TreciLaSpirala();   // partea 2, cronometrul merge mai departe
+                return;
+            }
+            SalveazaFaza();
+            var d = desenCurent;
+            desene[incercareCurenta] = d;
+            UltimulDesen = d;
+
+            float abatereCm = d.abatereRandCm;
+            float scorRand = Mathf.Clamp01(1f - abatereCm / 5f);
+            float scorSpirala = d.areSpirala ? Mathf.Clamp01(1f - d.abatereSpiralaMm / 20f) * d.acoperireSpirala : 1f;
+            string det = DoarSpirala ? $"spirală: abatere {d.abatereSpiralaMm:0} mm, parcursă {d.acoperireSpirala * 100f:0}%"
+                       : d.areSpirala ? $"rând {abatereCm:0.0} cm · spirală {d.abatereSpiralaMm:0} mm"
+                       : $"abatere medie {abatereCm:0.0} cm";
             var r = new RezultatStatie
             {
                 timpSecunde = Time.time - startTime,
-                greseli = iesiri,
-                etichetaGreseli = iesiri == 1 ? "ieșire" : "ieșiri",
-                scor = Mathf.Clamp01(1f - abatereCm / 5f),
-                detalii = $"abatere medie {abatereCm:0.0} cm"
+                greseli = DoarSpirala ? 0 : d.iesiriRand,
+                etichetaGreseli = DoarSpirala ? "" : (d.iesiriRand == 1 ? "ieșire" : "ieșiri"),
+                scor = DoarSpirala ? scorSpirala : (d.areSpirala ? (scorRand + scorSpirala) * 0.5f : scorRand),
+                detalii = det
             };
 
             if (controlatDeFlux)
@@ -348,7 +522,14 @@ namespace Unsteady.Tabla
             else
             {
                 var lvl = TremorManager.Instance != null ? TremorManager.Instance.Level : TremorLevel.Oprit;
-                if (textStare) textStare.text = $"{r.timpSecunde:0.0} s · {iesiri} ieșiri · {r.detalii} · tremor {TremorManager.LevelName(lvl)}";
+                if (textStare) textStare.text = $"{r.timpSecunde:0.0} s · {r.detalii} · tremor {TremorManager.LevelName(lvl)}";
+                // o luăm de la capăt
+                desenCurent = DesenNou();
+                faza = DoarSpirala ? Faza.Spirala : Faza.Cuvant;
+                StergeLiniile(); traseeFaza.Clear();
+                puncte = 0; iesiri = 0; sumaAbatere = 0; afara = false;
+                masura = new MasuraSpirala(centruSpirala, spiralaA, spiralaB, tureEfective);
+                ArataFaza();
                 startTime = Time.time;
             }
         }
@@ -357,12 +538,16 @@ namespace Unsteady.Tabla
         {
             if (incercare == 0 && ultimaIncercare != -1 && cuvinte.Length > 0) cuvantIdx = (cuvantIdx + 1) % cuvinte.Length;
             ultimaIncercare = incercare;
+            incercareCurenta = incercare;
+            if (incercare == 0) desene.Clear();   // o rundă nouă: fără desenele de data trecută
             activ = false;
+            faza = DoarSpirala ? Faza.Spirala : Faza.Cuvant;
             Sterge();
+            desenCurent = DesenNou();
             PuneMarkerulInapoi();
             ui.SetActive(true);
+            ArataFaza();
             if (textStare) textStare.text = "Apasă <b>Start</b> pe panou";
-            ActualizeazaText();
         }
 
         public void Porneste()
