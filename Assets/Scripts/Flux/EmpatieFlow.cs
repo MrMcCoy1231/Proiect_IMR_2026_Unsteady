@@ -11,6 +11,20 @@ using Unsteady.UI;
 
 namespace Unsteady.Flux
 {
+    /// <summary>O sesiune Empatie terminată (pentru istoric): rezultatele fiecărei stații, pe încercări.</summary>
+    [Serializable]
+    public struct SesiuneEmpatie
+    {
+        public DateTime data;
+        public TremorLevel nivel;
+        public TremorProfile profil;
+        public string[] statii;            // numele stațiilor, în ordine
+        public RezultatStatie[] faraTremor; // încercarea 1
+        public RezultatStatie[] cuTremor;   // încercarea 2
+        public RezultatStatie[] extra;      // încercarea 3 (ex: cana adaptată); sarit = true dacă stația n-o are
+        public string rezumat;
+    }
+
     /// <summary>
     /// Modul Empatie, cap-coadă (fluxul din propunere):
     /// Meniu → Tutorial → Alegi tremorul → pentru fiecare stație: încercarea 1 fără tremor,
@@ -20,6 +34,8 @@ namespace Unsteady.Flux
     public class EmpatieFlow : MonoBehaviour
     {
         public static EmpatieFlow Instance { get; private set; }
+        /// <summary>Trimis când apare ecranul de rezultate (pentru istoric).</summary>
+        public static event Action<SesiuneEmpatie> SesiuneTerminata;
 
         [Header("Legături (completate de Unsteady → 7)")]
         public PanouFlux panou;
@@ -300,6 +316,20 @@ namespace Unsteady.Flux
                 if (!comparabil) rezumat += " <size=80%>(fără stațiile sărite)</size>";
             }
             else rezumat = "Ai sărit peste stații, așa că nu putem compara.";
+
+            int n = statii.Count;
+            var ses = new SesiuneEmpatie
+            {
+                data = DateTime.Now, nivel = nivelAles, profil = profilAles, rezumat = rezumat,
+                statii = statii.Select(s => s.Nume).ToArray(),
+                faraTremor = new RezultatStatie[n], cuTremor = new RezultatStatie[n], extra = new RezultatStatie[n],
+            };
+            for (int i = 0; i < n; i++)
+            {
+                ses.faraTremor[i] = rezultate[i, 0]; ses.cuTremor[i] = rezultate[i, 1];
+                ses.extra[i] = NrIncercari(statii[i]) > 2 ? rezultate[i, 2] : RezultatStatie.Sarit;
+            }
+            SesiuneTerminata?.Invoke(ses);
 
             var tabla = statii.OfType<Unsteady.Tabla.TablaScris>().FirstOrDefault();
             if (tabla != null && (tabla.Desen(0) != null || tabla.Desen(1) != null)) panou.ArataDesene(tabla.Desen(0), tabla.Desen(1));
