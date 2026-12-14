@@ -401,6 +401,8 @@ namespace Unsteady.Flux
                       "Verily — Liftware"),
                     C("Cafeaua, oboseala și stresul pot face tremorul esențial mai puternic pentru o vreme.",
                       "NINDS (National Institute of Neurological Disorders and Stroke)"),
+                    C("Paharele din plastic moale nu sunt o idee bună: tremorul strânge pereții și face valuri în lichid. Un pahar rigid varsă mai puțin.",
+                      "International Essential Tremor Foundation — Living with liquids"),
                 },
                 // 1 — după tastatură
                 new[]
@@ -444,7 +446,9 @@ namespace Unsteady.Flux
                 titlu = "Obiecte care ajută",
                 text = "Pentru oamenii cu tremor se recomandă căni mai grele, cu capac și pai, și să nu umpli cana până sus. " +
                        "Nu ajută la toată lumea, dar merită încercate: multora le ușurează mult viața de zi cu zi.",
-                sursa = "Sursa: National Tremor Foundation (UK) — Helpful hints"
+                // verificat (dec. 2026): NTF recomandă căni îngreunate, pai și să nu umpli cana prea tare;
+                // capacul (cană „sip” cu capac) e recomandat de Parkinson's UK (Eating and drinking equipment)
+                sursa = "Sursa: National Tremor Foundation (UK); Parkinson's UK"
             };
 
             public static Card Pentru(int ordine)
