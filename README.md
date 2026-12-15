@@ -44,7 +44,7 @@ Unsteady este o experiență pentru **Meta Quest 2** cu două moduri:
 | Obiectele din bucătărie apucabile, cu fizică (măr, banană, castron, farfurie, burger, ghiveci, cană, coș) | ✅ |
 | Bucătăria cu texturi, decor și lumini calde (baked) | ✅ |
 | Testează-ți mâna: spirala + jocul cu sârma, scor de stabilitate 0–100 | ✅ |
-| Istoricul rezultatelor (salvat pe cască) | ⏳ Ștefan |
+| Istoricul rezultatelor (salvat pe cască, buton „Istoric” în meniu) | ✅ (Ștefan) |
 
 ## Cum rulezi proiectul
 
@@ -102,6 +102,8 @@ Assets/
   Scripts/Tabla/         + DesenTabla / MasuraSpirala (desenele salvate și măsurarea spiralei)
   Scripts/Pahar/         + CanaAdaptata (a treia încercare la turnat)
   Scripts/Dev/           doar în Editor: comenzile de test din Temp/unsteady_cmd.txt
+  Scripts/Date/          Istoric (salvează fiecare sesiune în istoric.json, ultimele 50)
+  Scripts/UI/            + PanouIstoric (panoul „Istoric”: ultimele 10 sesiuni, cel mai bun scor, progresul)
 docs/                    propunerea și structura proiectului (PDF)
 ```
 
@@ -129,6 +131,7 @@ Uneltele de editor care construiesc automat componentele în scena deschisă:
 12. **Obiectele din bucătărie apucabile:** collidere după formă, Rigidbody și XR Grab pe obiectele mici din `Bucatarie_Decor`; scoate bifa Static de pe ele.
 13. **Tavan invizibil:** un collider fără mesh deasupra pereților, ca obiectele aruncate în sus să cadă înapoi în cameră.
 14. **Modul Testează-ți mâna:** pune jocul cu sârma (`Joc_Sarma`) deasupra tastaturii și `Testeaza_Mana` (fluxul), legat de panou, meniu și tablă.
+15. **Istoricul rezultatelor:** în scena **deschisă**, pune butonul „Istoric” în colțul meniului de start și panoul `PanouIstoric` (prefab). Salvarea nu are nevoie de nimic în scenă: `Istoric` ascultă singur `EmpatieFlow.SesiuneTerminata` și `TestMainaFlow.SesiuneTerminata`. Fișierul: `Application.persistentDataPath/istoric.json` (pe Quest: `Android/data/com.unsteady.imr/files/istoric.json`; în Editor pe Windows: `%USERPROFILE%/AppData/LocalLow/Unsteady/Unsteady/istoric.json`).
 - **Utilitare → Biblioteca de sunete:** creează / selectează `Assets/Resources/Sunete/BibliotecaSunete.asset`, unde se pun clipurile audio.
 - **Utilitare → Setări build Quest:** Android minim API 32, țintă 34, collidere pre-gătite, pachetul `com.unsteady.imr`.
 

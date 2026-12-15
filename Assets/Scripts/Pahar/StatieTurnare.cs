@@ -183,10 +183,12 @@ public class StatieTurnare : MonoBehaviour, IStatie, IStatieIncercariExtra
             yield return null;
         }
 
-        float unghi = 0f;
-        while (activ && !InZonaTinta(paharGol.Nivel) && unghi < 135f)
+        float unghi = 0f, tinutLaMaxim = 0f;
+        // la unghiul maxim mai ținem paharul înclinat câteva secunde: cu cana adaptată apa curge la jumătate din viteză
+        while (activ && !InZonaTinta(paharGol.Nivel) && tinutLaMaxim < 8f)
         {
-            unghi += 35f * Time.deltaTime;
+            if (unghi < 135f) unghi = Mathf.Min(135f, unghi + 35f * Time.deltaTime);
+            else tinutLaMaxim += Time.deltaTime;
             t.rotation = Quaternion.AngleAxis(unghi, axa) * rotStart;
             // corectăm poziția ca jetul să cadă în mijlocul paharului gol
             if (paharPlin.PrezicereAterizare(tinta.y, out Vector3 punct))
