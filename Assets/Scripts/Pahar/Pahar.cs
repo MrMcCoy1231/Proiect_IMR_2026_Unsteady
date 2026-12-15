@@ -87,6 +87,10 @@ public class Pahar : MonoBehaviour
 
     LineRenderer jet;
     Material matJetInstanta;
+
+    // sunet: bucla jetului + stropi când apa nu ajunge într-un pahar
+    Unsteady.Audio.BuclaSunet sunetApa;
+    float urmatorStrop;
     float offsetTextura;
     const int PuncteJet = 16;
     readonly Vector3[] puncte = new Vector3[PuncteJet];
@@ -130,6 +134,8 @@ public class Pahar : MonoBehaviour
 
         nivel = nivelInitial;
         AplicaVizual();
+
+        sunetApa = Unsteady.Audio.BuclaSunet.Pe(gameObject, b => b.apaBucla);
     }
 
     void OnEnable()
@@ -281,6 +287,12 @@ public class Pahar : MonoBehaviour
     void ActualizeazaJet(float debitNorm, Vector3 p0, Vector3 v0, Pahar tinta)
     {
         bool activ = debitNorm > 0f;
+        if (sunetApa != null)
+        {
+            sunetApa.Volum = debitNorm;
+            // cu cât se umple paharul țintă, cu atât sunetul urcă (ca în realitate)
+            sunetApa.Pitch = Mathf.Lerp(0.9f, 1.15f, debitNorm) + (tinta != null ? tinta.nivel * 0.25f : 0f);
+        }
         if (jet != null && jet.enabled != activ) jet.enabled = activ;
         if (particule != null) { var em = particule.emission; em.enabled = activ; }
         if (!activ || jet == null) return;
@@ -295,6 +307,13 @@ public class Pahar : MonoBehaviour
         }
         if (tFinal < 0f) tFinal = PrimaLovire(p0, v0);
         capat = Pozitie(p0, v0, tFinal);
+
+        // apa cade pe masă / podea: stropi, mai deși când curge mult
+        if (tinta == null && Time.time >= urmatorStrop)
+        {
+            Unsteady.Audio.Sunete.Stropi(capat, debitNorm);
+            urmatorStrop = Time.time + Mathf.Lerp(0.22f, 0.09f, debitNorm);
+        }
 
         float fluturare = 0.0012f * debitNorm;
         for (int i = 0; i < PuncteJet; i++)

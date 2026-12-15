@@ -254,6 +254,8 @@ namespace Unsteady.Flux
             Dezabonare();
             rezultate[statieIdx, incercare] = r;
             if (TM != null) TM.SetLevel(TremorLevel.Oprit);
+            // „ding” când încercarea s-a terminat (nu și când a fost sărită)
+            if (!r.sarit && panou != null) Audio.Sunete.Ding(panou.transform.position);
             StartCoroutine(DupaPauza(() =>
             {
                 if (incercare + 1 < NrIncercari(curenta))

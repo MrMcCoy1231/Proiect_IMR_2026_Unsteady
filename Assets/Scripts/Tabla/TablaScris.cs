@@ -98,6 +98,10 @@ namespace Unsteady.Tabla
         float startTime;
         int puncte, iesiri; float sumaAbatere; bool afara;
 
+        // sunet: scârțâitul markerului, după viteza vârfului pe tablă
+        Audio.BuclaSunet sunetMarker;
+        Vector3 varfAnterior;
+
         Vector3 markerPos0; Quaternion markerRot0;
         XRGrabInteractable grabMarker;
         Rigidbody rbMarker;
@@ -193,6 +197,9 @@ namespace Unsteady.Tabla
                 StartCoroutine(TestScris());
 #endif
             if (varf == null) return;
+            if (sunetMarker == null) sunetMarker = Audio.BuclaSunet.Pe(varf.gameObject, b => b.markerBucla);
+            float vitezaVarf = Time.deltaTime > 0f ? (varf.position - varfAnterior).magnitude / Time.deltaTime : 0f;
+            varfAnterior = varf.position;
             Vector3 rel = varf.position - centruFata;
             float d = Vector3.Dot(rel, normala);
             float x = Vector3.Dot(rel, dreapta);
@@ -202,6 +209,9 @@ namespace Unsteady.Tabla
             float prag = liniaCurenta != null ? distantaDesprindere : distantaContact;
             bool atinge = activ && d < prag && d > -0.06f &&
                           Mathf.Abs(x) < jumLatime - 0.01f && Mathf.Abs(y) < jumInaltime - 0.01f;
+            // se aude doar cât vârful atinge tabla și se mișcă (0,03 m/s = abia, 0,4 m/s = tare)
+            sunetMarker.Volum = atinge ? Mathf.InverseLerp(0.03f, 0.4f, vitezaVarf) : 0f;
+            sunetMarker.Pitch = Mathf.Lerp(0.9f, 1.1f, Mathf.InverseLerp(0.05f, 0.6f, vitezaVarf));
             if (!atinge)
             {
                 if (liniaCurenta != null)

@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b58f63dfef949f0b10be8207099f436, type: 3}
+  m_Name: BibliotecaSunete
+  m_EditorClassIdentifier: 
+  apaBucla: {fileID: 8300000, guid: 7635349784f997550162530a721a0e23, type: 3}
+  stropi:
+  - {fileID: 8300000, guid: 69bf7039da63377a717e9d14444826a0, type: 3}
+  - {fileID: 8300000, guid: 4b47085a68272622f9a8f8c388affa01, type: 3}
+  - {fileID: 8300000, guid: f7e333a55fe3074dc583091a379fe800, type: 3}
+  tasta: {fileID: 8300000, guid: 1d332b7290116b8859ae323b0b5dff99, type: 3}
+  tastaGresita: {fileID: 8300000, guid: a3072238b1a443f48a40ee7f64aaffa4, type: 3}
+  buton: {fileID: 8300000, guid: 96b1c3629298a821c6d41b68ab8de5b1, type: 3}
+  markerBucla: {fileID: 8300000, guid: 06257e50251a32a2ad502db31a1e1ace, type: 3}
+  ding: {fileID: 8300000, guid: 83706ea3346d481490cc3f72a9f1999f, type: 3}
+  bzzzBucla: {fileID: 8300000, guid: ab2d3a092da322edd10ec89ccf610119, type: 3}
+  volum: 0.8
