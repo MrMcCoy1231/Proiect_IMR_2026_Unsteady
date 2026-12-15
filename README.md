@@ -151,10 +151,11 @@ Planul detaliat al săptămânii, cu tutorialul GitHub, e în documentul de plan
 | Fontul LiberationSans (TextMesh Pro) | TextMesh Pro | OFL |
 | Decor bucătărie (frigider, microunde, chiuvetă, fructe...) | Kenney — Furniture Kit, Food Kit | CC0 |
 | Texturi parchet, tencuială, furnir | Poly Haven | CC0 |
+| Sunetul de apă turnată (`apa_bucla.wav`, tăiat și făcut buclă) | Freesound — „pouring_water_glass” de kmyers1316 (freesound.org/s/344595) | CC0 |
 
 Restul (modelele graybox, scripturile, materialele, prefaburile, scena) au fost create în cadrul proiectului.
 
-Sunetele (`Assets/Resources/Sunete/Clipuri/`) sunt **generate procedural** de noi, cu `Tools/genereaza_sunete.py` (Python + numpy/scipy), din zgomot filtrat și sinusoide — nu sunt preluate din altă parte. Rulează din nou scriptul ca să le regenerezi după ce schimbi ceva în el.
+Celelalte sunete (`Assets/Resources/Sunete/Clipuri/`, în afară de apă) sunt **generate procedural** de noi, cu `Tools/genereaza_sunete.py` (Python + numpy/scipy), din zgomot filtrat și sinusoide — nu sunt preluate din altă parte. Rulează din nou scriptul ca să le regenerezi după ce schimbi ceva în el.
 
 ## Tehnologii
 

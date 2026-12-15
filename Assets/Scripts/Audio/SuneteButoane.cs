@@ -13,7 +13,7 @@ namespace Unsteady.Audio
     public class SuneteButoane : MonoBehaviour
     {
         const float Interval = 1f;
-        readonly HashSet<int> legate = new HashSet<int>();
+        readonly HashSet<Button> legate = new HashSet<Button>();
         float urmator;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -38,7 +38,7 @@ namespace Unsteady.Audio
             foreach (var b in Resources.FindObjectsOfTypeAll<Button>())
             {
                 if (b == null || !b.gameObject.scene.IsValid()) continue;
-                if (!legate.Add(b.GetInstanceID())) continue;
+                if (!legate.Add(b)) continue;
                 var t = b.transform;
                 b.onClick.AddListener(() => { if (t != null) Sunete.Buton(t.position); });
             }
