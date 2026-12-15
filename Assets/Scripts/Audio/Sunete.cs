@@ -38,11 +38,13 @@ namespace Unsteady.Audio
 
         public static void Ding(Vector3 p) { var b = Biblioteca; if (b != null) Unic(b.ding, p, 0.9f); }
 
-        public static void Stropi(Vector3 p, float intensitate = 1f)
+        /// <param name="intensitate">0..1: cât de tare (debit, înălțimea de la care cade apa).</param>
+        /// <param name="ton">1 = normal; sub 1 = mai grav (ex. apă care cade de sus pe podea).</param>
+        public static void Stropi(Vector3 p, float intensitate = 1f, float ton = 1f)
         {
             var b = Biblioteca;
             if (b == null || b.stropi == null || b.stropi.Length == 0) return;
-            Unic(b.stropi[Random.Range(0, b.stropi.Length)], p, Mathf.Lerp(0.3f, 1f, Mathf.Clamp01(intensitate)), Random.Range(0.9f, 1.1f));
+            Unic(b.stropi[Random.Range(0, b.stropi.Length)], p, Mathf.Lerp(0.3f, 1f, Mathf.Clamp01(intensitate)), ton * Random.Range(0.9f, 1.1f));
         }
 
         /// <summary>Redă un clip o singură dată, în punctul dat (sunet 3D).</summary>

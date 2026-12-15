@@ -38,7 +38,7 @@ Unsteady este o experiență pentru **Meta Quest 2** cu două moduri:
 | Spirala Arhimede pe tablă (după cuvânt): abaterea medie de la ghidaj (mm) și cât din ea ai parcurs | ✅ |
 | Desenele fără / cu tremor (cuvântul și spirala) una lângă alta, pe ecranul de rezultate | ✅ |
 | Cana adaptată (capac + mai grea): a treia încercare la turnat, comparată în rezumat | ✅ |
-| Sunete: scriptul `Sunete` + biblioteca de clipuri (clipurile le pune Anca) | ⏳ clipuri |
+| Sunete: scriptul `Sunete` + biblioteca de clipuri, legate în pahar, tastatură, tablă, flux și butoane | ✅ |
 | Înălțimea capului: modul Floor pe cască, 1,20 m în simulator | ✅ |
 | Stația de turnat legată de fluxul Empatie (stația 1): timp + ml vărsați | ✅ |
 | Obiectele din bucătărie apucabile, cu fizică (măr, banană, castron, farfurie, burger, ghiveci, cană, coș) | ✅ |
@@ -151,8 +151,11 @@ Planul detaliat al săptămânii, cu tutorialul GitHub, e în documentul de plan
 | Fontul LiberationSans (TextMesh Pro) | TextMesh Pro | OFL |
 | Decor bucătărie (frigider, microunde, chiuvetă, fructe...) | Kenney — Furniture Kit, Food Kit | CC0 |
 | Texturi parchet, tencuială, furnir | Poly Haven | CC0 |
+| Sunetul de apă turnată (`apa_bucla.wav`, tăiat și făcut buclă) | Freesound — „pouring_water_glass” de kmyers1316 (freesound.org/s/344595) | CC0 |
 
 Restul (modelele graybox, scripturile, materialele, prefaburile, scena) au fost create în cadrul proiectului.
+
+Celelalte sunete (`Assets/Resources/Sunete/Clipuri/`, în afară de apă) sunt **generate procedural** de noi, cu `Tools/genereaza_sunete.py` (Python + numpy/scipy), din zgomot filtrat și sinusoide — nu sunt preluate din altă parte. Rulează din nou scriptul ca să le regenerezi după ce schimbi ceva în el.
 
 ## Tehnologii
 

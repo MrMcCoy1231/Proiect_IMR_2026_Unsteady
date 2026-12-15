@@ -87,6 +87,10 @@ public class Pahar : MonoBehaviour
 
     LineRenderer jet;
     Material matJetInstanta;
+
+    // sunet: bucla jetului, care se aude din locul unde cade apa
+    Unsteady.Audio.BuclaSunet sunetApa;
+    Transform locSunetApa;
     float offsetTextura;
     const int PuncteJet = 16;
     readonly Vector3[] puncte = new Vector3[PuncteJet];
@@ -130,6 +134,12 @@ public class Pahar : MonoBehaviour
 
         nivel = nivelInitial;
         AplicaVizual();
+
+        // sunetul apei stă pe un obiect separat, mutat în fiecare frame acolo unde cade jetul
+        // (în pahar, pe masă sau pe podea), ca în VR să-l auzi venind din locul potrivit
+        locSunetApa = new GameObject("SunetApa").transform;
+        locSunetApa.SetParent(transform, false);
+        sunetApa = Unsteady.Audio.BuclaSunet.Pe(locSunetApa.gameObject, b => b.apaBucla);
     }
 
     void OnEnable()
@@ -281,6 +291,7 @@ public class Pahar : MonoBehaviour
     void ActualizeazaJet(float debitNorm, Vector3 p0, Vector3 v0, Pahar tinta)
     {
         bool activ = debitNorm > 0f;
+        if (sunetApa != null && !activ) sunetApa.Volum = 0f;
         if (jet != null && jet.enabled != activ) jet.enabled = activ;
         if (particule != null) { var em = particule.emission; em.enabled = activ; }
         if (!activ || jet == null) return;
@@ -295,6 +306,23 @@ public class Pahar : MonoBehaviour
         }
         if (tFinal < 0f) tFinal = PrimaLovire(p0, v0);
         capat = Pozitie(p0, v0, tFinal);
+
+        // ---- sunet ----
+        // cât de sus cade apa: 0 = câțiva cm (în paharul de dedesubt), 1 = aproape un metru (pe podea)
+        float cadere = Mathf.InverseLerp(0.05f, 0.9f, p0.y - capat.y);
+        if (sunetApa != null)
+        {
+            locSunetApa.position = capat;
+            // mai multă apă = mai tare; cade de mai sus = și mai tare
+            sunetApa.Volum = debitNorm * Mathf.Lerp(0.75f, 1f, cadere);
+            // în pahar: tonul urcă pe măsură ce se umple (ca în realitate);
+            // pe masă / podea: mai grav cu cât cade de mai sus
+            sunetApa.Pitch = tinta != null
+                ? Mathf.Lerp(0.9f, 1.1f, debitNorm) + tinta.nivel * 0.25f
+                : Mathf.Lerp(1.05f, 0.85f, cadere);
+        }
+        // (stropii separați au fost scoși: înregistrarea reală de apă îi conține deja,
+        //  iar peste ea se auzeau ca un al doilea sunet, artificial)
 
         float fluturare = 0.0012f * debitNorm;
         for (int i = 0; i < PuncteJet; i++)

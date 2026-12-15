@@ -342,10 +342,12 @@ namespace Unsteady.Tastatura
                     HandleChar(k);
                     break;
                 case KeyKind.Enter:
+                    Audio.Sunete.Tasta(k.transform.position);
                     Flash(k, pressedColor);
                     if (done && !controlatDeFlux) NextWord();
                     break;
                 default:
+                    Audio.Sunete.Tasta(k.transform.position);
                     Flash(k, pressedColor);
                     break;
             }
@@ -354,12 +356,13 @@ namespace Unsteady.Tastatura
         void HandleChar(Tasta k)
         {
             string w = Word;
-            if (!activ || done || w.Length == 0) { Flash(k, pressedColor); return; }
+            if (!activ || done || w.Length == 0) { Audio.Sunete.Tasta(k.transform.position); Flash(k, pressedColor); return; }
             if (!running) { running = true; startTime = Time.time; }
 
             if (char.ToUpperInvariant(k.character) == w[progress])
             {
                 progress++;
+                Audio.Sunete.Tasta(k.transform.position, true);
                 Flash(k, correctColor);
                 if (progress >= w.Length)
                 {
@@ -370,6 +373,7 @@ namespace Unsteady.Tastatura
             else
             {
                 errors++;
+                Audio.Sunete.Tasta(k.transform.position, false);
                 Flash(k, wrongColor);
             }
             RefreshDisplay();
