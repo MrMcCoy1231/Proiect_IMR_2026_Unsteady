@@ -44,6 +44,7 @@ Unsteady este o experiență pentru **Meta Quest 2** cu două moduri:
 | Obiectele din bucătărie apucabile, cu fizică (măr, banană, castron, farfurie, burger, ghiveci, cană, coș) | ✅ |
 | Bucătăria cu texturi, decor și lumini calde (baked) | ✅ |
 | Testează-ți mâna: spirala + jocul cu sârma, scor de stabilitate 0–100 | ✅ |
+| Jocul cu sârma: inelul nu poate ieși de pe sârmă (tras mai tare, se oprește în ea și contează ca atingere) | ✅ |
 | Istoricul rezultatelor (salvat pe cască, buton „Istoric” în meniu) | ✅ (Ștefan) |
 
 ## Cum rulezi proiectul
@@ -69,7 +70,7 @@ Unsteady este o experiență pentru **Meta Quest 2** cu două moduri:
 | **F7** | Pe tablă: scrie automat o linie de test (sau spirala) și apasă Gata |
 
 **Comenzi de test fără tastatură** (doar în Editor, în Play): scrii numele comenzii în `Temp/unsteady_cmd.txt` și se rulează în jumătate de secundă.
-`flux_start`, `flux_next` (modul Empatie) · `test_start`, `test_next` (Testează-ți mâna) · `turnare_test` · `tabla_test` · `sarma_test` · `tremor_obiect` (verifică dacă obiectul ținut tremură cu mâna).
+`flux_start`, `flux_next` (modul Empatie) · `test_start`, `test_next` (Testează-ți mâna) · `turnare_test` · `tabla_test` · `sarma_test` · `tremor_obiect` (verifică dacă obiectul ținut tremură cu mâna) · `sarma_constrangere`, `sarma_apuca` (verifică dacă inelul rămâne pe sârmă) · `sunete_log` (scrie în consolă ce sunete pornesc, 20 s) · `istoric_log`, `istoric_arata`.
 | **T** (simulator) | Trigger-ul controllerului: apeși butoanele cu raza |
 
 Ca să testezi tastatura fără cască: în Play, selectează **Tastatura** și bifează **Test With Pc Keyboard**. Literele tastate pe PC apasă tastele virtuale, iar Enter trece la cuvântul următor.
@@ -143,6 +144,8 @@ Fiecare lucrează pe branch-ul lui (`feature/...`) și trimite munca printr-un *
 - Comite mereu fișierele `.meta` împreună cu fișierele lor.
 - Nu edita `SampleScene`. Lucrează în scena ta din `Scenes/Dev/` și predă munca ca prefab.
 - **Nu comite niciodată `LiberationSans SDF - Fallback.asset`.** Unity îl modifică singur la fiecare Play (adaugă literele cu diacritice). Dă-i **Discard changes** în GitHub Desktop.
+- **Nu comite nimic din `Assets/Samples/`** (rig-ul XR, simulatorul): Unity le resalvează singur, iar modificările lor pot strica rig-ul la toți. Tot **Discard changes**.
+- **Nu comite** arhive (`.zip`), build-uri (`.apk`), `.vsconfig`, `Assets/_Recovery/` sau folderul `Library/`. Înainte de commit, citește lista de fișiere din GitHub Desktop și debifează ce nu e al tău.
 
 Planul detaliat al săptămânii, cu tutorialul GitHub, e în documentul de plan al echipei.
 
