@@ -5,6 +5,7 @@ using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using UnityEngine.XR.Interaction.Toolkit.Inputs.Haptics;
+using UnityEngine.XR.Interaction.Toolkit.Transformers;
 using Unsteady.Audio;
 
 namespace Unsteady.Joc
@@ -26,6 +27,8 @@ namespace Unsteady.Joc
     /// doi stâlpi (START turcoaz, FINAL coral) și bagheta cu inel, pe care o apuci cu grip.
     /// În fiecare frame verificăm 24 de puncte de pe inel: dacă vreunul e mai aproape de sârmă decât
     /// (raza tubului inelului + raza sârmei), e atingere → inel roșu, bzzz, vibrație.
+    /// Cât timp ții bagheta, InelPeSarma ține inelul în jurul sârmei: dacă tragi mai tare, inelul se oprește
+    /// în sârmă (atingere), nu iese de pe ea.
     /// Axele locale: x = de la START la FINAL (de la stânga la dreapta jucătorului), y = în sus, z = dinspre jucător spre masă.
     /// </summary>
     public class SarmaJoc : MonoBehaviour
@@ -87,6 +90,8 @@ namespace Unsteady.Joc
             vizual.SetActive(false);
 #if UNITY_EDITOR
             Unsteady.Dev.DevComenzi.Inregistreaza("sarma_test", () => { if (Activ) StartCoroutine(TestSarma()); });
+            Unsteady.Dev.DevComenzi.Inregistreaza("sarma_constrangere", TestConstrangere);
+            Unsteady.Dev.DevComenzi.Inregistreaza("sarma_apuca", () => StartCoroutine(TestApuca()));
 #endif
         }
 
@@ -96,6 +101,7 @@ namespace Unsteady.Joc
         {
             Activ = false;
             vizual.SetActive(true);
+            AdaugaConstrangerea();
             rezultat = default;
             pornit = atinge = terminat = false;
             progresMax = 0f;
@@ -191,7 +197,7 @@ namespace Unsteady.Joc
         {
             // 24 de puncte pe cercul inelului, în coordonatele locale ale jocului
             Vector3 centru = inel.position, ax1 = inel.right, ax2 = inel.up;   // inelul e în planul (right, up) al lui
-            float prag = grosimeInel + razaSarma;
+            float prag = grosimeInel + razaSarma + 0.0008f;   // puțin peste, ca inelul oprit fix în sârmă să conteze ca atingere
             for (int i = 0; i < puncteInel.Length; i++)
             {
                 float a = i * Mathf.PI * 2f / puncteInel.Length;
@@ -319,6 +325,38 @@ namespace Unsteady.Joc
             PuneBaghetaInRepaus();
         }
 
+        bool constrangereAdaugata;
+
+        // Transformerul obișnuit (pune bagheta în mână), apoi InelPeSarma (o ține pe sârmă), în ordinea asta.
+        // Se adaugă după ce obiectul e activ, ca XRGrabInteractable să fi trecut prin Awake.
+        void AdaugaConstrangerea()
+        {
+            if (constrangereAdaugata || grab == null) return;
+            var general = bagheta.gameObject.AddComponent<XRGeneralGrabTransformer>();
+            var inelPeSarma = bagheta.gameObject.AddComponent<InelPeSarma>();
+            inelPeSarma.joc = this;
+            grab.AddSingleGrabTransformer(general);
+            grab.AddSingleGrabTransformer(inelPeSarma);
+            constrangereAdaugata = true;
+        }
+
+        /// <summary>Cel mai apropiat punct de pe sârmă de un punct din lume, și direcția sârmei acolo (în lume).</summary>
+        public void CelMaiApropiatLume(Vector3 punctLume, out Vector3 qLume, out Vector3 tangentaLume)
+        {
+            Vector3 x = transform.InverseTransformPoint(punctLume);
+            float t = CelMaiApropiat(x, out Vector3 q);
+            qLume = transform.TransformPoint(q);
+            tangentaLume = transform.TransformDirection(TangentaLaLungime(t)).normalized;
+        }
+
+        Vector3 TangentaLaLungime(float t)
+        {
+            float l = t * lungimeTotala;
+            int i = 1;
+            while (i < lungimi.Count - 1 && lungimi[i] < l) i++;
+            return (curba[i] - curba[i - 1]).normalized;
+        }
+
         void PuneBaghetaInRepaus()
         {
             if (bagheta == null) return;
@@ -434,6 +472,60 @@ namespace Unsteady.Joc
         }
 
         // ---------------- test în Editor ----------------
+
+        // Trage „mâna” departe de sârmă în 200 de poziții la întâmplare și verifică unde ajunge inelul după InelPeSarma.
+        void TestConstrangere()
+        {
+            if (vizual == null) return;
+            bool era = vizual.activeSelf;
+            vizual.SetActive(true);
+            AdaugaConstrangerea();
+            var tr = bagheta.GetComponent<InelPeSarma>();
+            float maxim = razaInel - grosimeInel - razaSarma, celMaiDeparte = 0f, unghiMaxim = 0f;
+            int laLimita = 0;
+            var rnd = new System.Random(1);
+            for (int k = 0; k < 200; k++)
+            {
+                Vector3 pe = transform.TransformPoint(curba[rnd.Next(curba.Count)]);
+                Vector3 mana = pe + new Vector3((float)rnd.NextDouble() - 0.5f, (float)rnd.NextDouble() - 0.5f, (float)rnd.NextDouble() - 0.5f) * 0.3f;
+                var pose = new Pose(mana, Quaternion.Euler(rnd.Next(360), rnd.Next(360), rnd.Next(360)));
+                Vector3 sc = Vector3.one;
+                tr.Process(grab, XRInteractionUpdateOrder.UpdatePhase.Dynamic, ref pose, ref sc);
+                if (tr.LaLimita) laLimita++;
+                Vector3 c = pose.position + pose.rotation * new Vector3(0f, razaInel, 0f);
+                CelMaiApropiatLume(c, out Vector3 q, out Vector3 tg);
+                celMaiDeparte = Mathf.Max(celMaiDeparte, (c - q).magnitude);
+                float ang = Vector3.Angle(pose.rotation * Vector3.forward, tg);
+                unghiMaxim = Mathf.Max(unghiMaxim, ang > 90f ? 180f - ang : ang);
+            }
+            vizual.SetActive(era);
+            Debug.Log($"[Sarma] Constrângere: 200 de poziții, {laLimita} trase până în sârmă; centrul inelului a ajuns cel mult la " +
+                      $"{celMaiDeparte * 1000f:0.0} mm de sârmă (limita {maxim * 1000f:0.0} mm); înclinare maximă față de sârmă {unghiMaxim:0}°.");
+        }
+
+        // Apucă bagheta cu mâna dreaptă (prin cod, de la distanță) și vezi dacă inelul rămâne pe sârmă.
+        System.Collections.IEnumerator TestApuca()
+        {
+            if (!vizual.activeSelf) Pregateste();
+            var im = grab.interactionManager != null ? grab.interactionManager : FindAnyObjectByType<XRInteractionManager>();
+            NearFarInteractor nf = null;
+            foreach (var x in FindObjectsByType<NearFarInteractor>())
+                if (x.handedness == InteractorHandedness.Right && x.isActiveAndEnabled) { nf = x; break; }
+            if (im == null || nf == null) { Debug.LogWarning("[Sarma] Nu găsesc managerul sau interactorul din dreapta."); yield break; }
+            im.SelectEnter((IXRSelectInteractor)nf, (IXRSelectInteractable)grab);
+            float maxD = 0f; int cadre = 0;
+            for (float t = 0f; t < 1.5f; t += Time.deltaTime)
+            {
+                yield return null;
+                CelMaiApropiatLume(inel.position, out Vector3 q, out _);
+                maxD = Mathf.Max(maxD, (inel.position - q).magnitude); cadre++;
+            }
+            bool tinut = grab.isSelected;
+            float departe = (nf.transform.position - inel.position).magnitude;
+            im.SelectExit((IXRSelectInteractor)nf, (IXRSelectInteractable)grab);
+            Debug.Log($"[Sarma] Apucată prin cod: ținută={tinut}, {cadre} cadre, controllerul la {departe * 100f:0} cm de inel; " +
+                      $"centrul inelului cel mult la {maxD * 1000f:0.0} mm de sârmă (limita {(razaInel - grosimeInel - razaSarma) * 1000f:0.0} mm).");
+        }
 
         System.Collections.IEnumerator TestSarma()
         {
